@@ -668,7 +668,7 @@ function KnockoutMatchRow({ match, onSaved }) {
 
             <div className="row-actions">
                 {!teamsKnown ? (
-                    <span className="locked-badge">⏳ Drużyny po fazie grupowej</span>
+                    <span className="locked-badge">⏳ Drużyny do ustalenia</span>
                 ) : locked ? (
                     <React.Fragment>
                         <span className="locked-badge">🔒 Zakłady zamknięte</span>
@@ -776,7 +776,7 @@ function KnockoutStage({ matches, onSaved }) {
                 )}
             </div>
             {rounds.length === 0 ? (
-                <div className="knockout-section"><p className="knockout-placeholder">Mecze fazy pucharowej nie zostały jeszcze dodane. Pojawią się tutaj po zakończeniu fazy grupowej.</p></div>
+                <div className="knockout-section"><p className="knockout-placeholder">Mecze fazy pucharowej nie zostały jeszcze dodane. Pojawią się tutaj, gdy będą znane pary.</p></div>
             ) : (
                 rounds.map((runda) => (
                     <div className="knockout-section" key={runda}>
@@ -801,7 +801,7 @@ function App({ user, onLogout }) {
     const [matches, setMatches] = useState([]);
     const [groupFilter, setGroupFilter] = useState("ALL");
     const [loading, setLoading] = useState(true);
-    const [tab, setTab] = useState("matches"); // "matches" | "knockout" | "leaderboard" | "admin"
+    const [chosenTab, setTab] = useState("matches"); // "matches" | "knockout" | "leaderboard" | "admin"
 
     // Flaga tylko do pokazania zakladki - o dostepie decyduje serwer przy kazdym zadaniu.
     const isAdmin = localStorage.getItem("wc_admin") === "true";
@@ -841,6 +841,10 @@ function App({ user, onLogout }) {
     // Mecze fazy grupowej (zakladka "Mecze") oraz pucharowej (zakladka "Faza pucharowa")
     const groupMatches = useMemo(() => matches.filter((m) => !m.roundName), [matches]);
     const koMatches = useMemo(() => matches.filter((m) => m.roundName), [matches]);
+
+    // Rozgrywki bez fazy grupowej (np. Liga Mistrzow) nie maja zakladki "Mecze" - startuja od pucharowej
+    const hasGroupStage = groupMatches.length > 0;
+    const tab = chosenTab === "matches" && !hasGroupStage ? "knockout" : chosenTab;
 
     const groups = useMemo(
         () => [...new Set(groupMatches.map((m) => m.groupName))].sort(),
@@ -922,8 +926,10 @@ function App({ user, onLogout }) {
             <div className="container">
                 <div className="tab-bar-wrap">
                     <div className="tab-bar">
-                        <button className={"chip wide" + (tab === "matches" ? " active" : "")}
-                                onClick={() => setTab("matches")}>⚽ Mecze</button>
+                        {hasGroupStage && (
+                            <button className={"chip wide" + (tab === "matches" ? " active" : "")}
+                                    onClick={() => setTab("matches")}>⚽ Mecze</button>
+                        )}
                         <button className={"chip wide" + (tab === "knockout" ? " active" : "")}
                                 onClick={() => setTab("knockout")}>🏁 Faza pucharowa</button>
                         <button className={"chip wide" + (tab === "leaderboard" ? " active" : "")}
