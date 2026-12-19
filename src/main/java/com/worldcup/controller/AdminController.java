@@ -4,8 +4,10 @@ import com.worldcup.dto.AdminMatchRequest;
 import com.worldcup.dto.AdminMatchView;
 import com.worldcup.dto.AdminResultRequest;
 import com.worldcup.dto.AdminUserView;
+import com.worldcup.dto.ClubOption;
 import com.worldcup.dto.CountryOption;
 import com.worldcup.dto.PasswordResetView;
+import com.worldcup.dto.SecondLegRequest;
 import com.worldcup.dto.TeamRequest;
 import com.worldcup.dto.TeamView;
 import com.worldcup.dto.TournamentRequest;
@@ -21,13 +23,16 @@ import com.worldcup.repository.PredictionRepository;
 import com.worldcup.repository.TeamRepository;
 import com.worldcup.repository.TournamentRepository;
 import com.worldcup.repository.UserRepository;
+import com.worldcup.service.ClubCatalog;
 import com.worldcup.service.CountryCatalog;
 import com.worldcup.service.JwtService;
 import com.worldcup.service.ResultService;
+import com.worldcup.service.TwoLegService;
 import com.worldcup.service.UserService;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -68,6 +73,7 @@ public class AdminController {
     private final JwtService jwtService;
     private final UserService userService;
     private final ResultService resultService;
+    private final TwoLegService twoLegService;
 
     public AdminController(TournamentRepository tournamentRepository,
                            TeamRepository teamRepository,
@@ -77,7 +83,8 @@ public class AdminController {
                            UserRepository userRepository,
                            JwtService jwtService,
                            UserService userService,
-                           ResultService resultService) {
+                           ResultService resultService,
+                           TwoLegService twoLegService) {
         this.tournamentRepository = tournamentRepository;
         this.teamRepository = teamRepository;
         this.championPickRepository = championPickRepository;
@@ -87,6 +94,7 @@ public class AdminController {
         this.jwtService = jwtService;
         this.userService = userService;
         this.resultService = resultService;
+        this.twoLegService = twoLegService;
     }
 
     // ---- Turnieje ----
@@ -189,6 +197,15 @@ public class AdminController {
                 .toList();
     }
 
+    /** Slownik klubow z herbami (dodawanie klubu bez recznego szukania adresu herbu). */
+    @GetMapping("/clubs")
+    public List<ClubOption> listClubs(@RequestHeader(value = "Authorization", required = false) String auth) {
+        requireAdmin(auth);
+        return ClubCatalog.CLUBS.stream()
+                .sorted(java.util.Comparator.comparing(ClubOption::name, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+
     // ---- Druzyny ----
 
     @GetMapping("/tournaments/{id}/teams")
@@ -270,6 +287,7 @@ public class AdminController {
                 .toList();
     }
 
+    @Transactional
     @PostMapping("/tournaments/{id}/matches")
     public AdminMatchView createMatch(@RequestHeader(value = "Authorization", required = false) String auth,
                                       @PathVariable Long id,
@@ -281,9 +299,20 @@ public class AdminController {
         match.setTournamentId(id);
         applyMatchFields(match, request, id);
         matchRepository.save(match);
+
+        String secondKickoff = blankToNull(request.secondLegKickoffUtc());
+        if (secondKickoff != null) {
+            Match second = new Match();
+            second.setTournamentId(id);
+            applyMatchFields(second, new AdminMatchRequest(null, request.roundName(), secondKickoff, null,
+                    request.team2Code(), request.team1Code(), null), id);
+            matchRepository.save(second);
+            twoLegService.link(match, second);
+        }
         return new AdminMatchView(match, 0);
     }
 
+    @Transactional
     @PutMapping("/matches/{matchId}")
     public AdminMatchView updateMatch(@RequestHeader(value = "Authorization", required = false) String auth,
                                       @PathVariable Long matchId,
@@ -292,17 +321,47 @@ public class AdminController {
         Match match = match(matchId);
 
         applyMatchFields(match, request, match.getTournamentId());
+        twoLegService.afterEdit(match);
         matchRepository.save(match);
         resultService.recompute(); // zmiana druzyn zmienia, komu nalezy sie punkt za awans
         return new AdminMatchView(match, predictionRepository.countByMatchId(matchId));
     }
 
+    /** Laczy dwa istniejace mecze w dwumecz: {matchId} to pierwszy mecz, w ciele id rewanzu. */
+    @Transactional
+    @PutMapping("/matches/{matchId}/second-leg")
+    public AdminMatchView linkSecondLeg(@RequestHeader(value = "Authorization", required = false) String auth,
+                                        @PathVariable Long matchId,
+                                        @RequestBody SecondLegRequest request) {
+        requireAdmin(auth);
+        if (request.secondLegId() == null) {
+            throw badRequest("Wskaż mecz rewanżowy");
+        }
+        Match first = match(matchId);
+        twoLegService.link(first, match(request.secondLegId()));
+        resultService.recompute();
+        return new AdminMatchView(first, predictionRepository.countByMatchId(matchId));
+    }
+
+    /** Rozlacza dwumecz - oba mecze staja sie pojedynczymi meczami pucharowymi. */
+    @Transactional
+    @DeleteMapping("/matches/{matchId}/second-leg")
+    public AdminMatchView unlinkSecondLeg(@RequestHeader(value = "Authorization", required = false) String auth,
+                                          @PathVariable Long matchId) {
+        requireAdmin(auth);
+        Match match = match(matchId);
+        twoLegService.unlink(match);
+        return new AdminMatchView(match, predictionRepository.countByMatchId(matchId));
+    }
+
+    @Transactional
     @DeleteMapping("/matches/{matchId}")
     public ResponseEntity<Void> deleteMatch(@RequestHeader(value = "Authorization", required = false) String auth,
                                             @PathVariable Long matchId) {
         requireAdmin(auth);
         Match match = match(matchId);
 
+        twoLegService.beforeDelete(match);
         List<Prediction> predictions = predictionRepository.findByMatchId(matchId);
         if (!predictions.isEmpty()) {
             predictionRepository.deleteAll(predictions);
@@ -314,6 +373,7 @@ public class AdminController {
 
     // ---- Wyniki ----
 
+    @Transactional
     @PutMapping("/matches/{matchId}/result")
     public AdminMatchView setResult(@RequestHeader(value = "Authorization", required = false) String auth,
                                     @PathVariable Long matchId,
@@ -329,6 +389,13 @@ public class AdminController {
         }
         if (!match.hasTeams()) {
             throw badRequest("Najpierw uzupełnij obie drużyny w tym meczu");
+        }
+
+        if (match.isTwoLegged()) {
+            twoLegService.setResult(match, request.score1(), request.score2(), request.advancingCode());
+            matchRepository.save(match);
+            resultService.recompute();
+            return new AdminMatchView(match, predictionRepository.countByMatchId(matchId));
         }
 
         String advancing = null;
@@ -362,6 +429,7 @@ public class AdminController {
         requireAdmin(auth);
         Match match = match(matchId);
 
+        twoLegService.beforeClearResult(match);
         match.setActualScore1(null);
         match.setActualScore2(null);
         match.setAdvancingCode(null);

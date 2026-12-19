@@ -2,7 +2,7 @@ package com.worldcup.dto;
 
 import com.worldcup.model.Match;
 import com.worldcup.model.Prediction;
-import com.worldcup.service.ScoringService;
+import com.worldcup.service.RankingService;
 
 /**
  * Typ JEDNEGO uzytkownika na konkretny mecz - widoczny dla innych po zablokowaniu meczu.
@@ -19,29 +19,16 @@ public class UserPredictionView {
         this.username = p.getUsername();
         this.score1 = p.getScore1();
         this.score2 = p.getScore2();
-        this.advancingCode = p.getAdvancingCode();
+        this.advancingCode = m.isFirstLeg() ? null : p.getAdvancingCode();
         this.pointsEarned = computePoints(m, p);
     }
 
     private static Integer computePoints(Match m, Prediction p) {
-        Integer actualScore1 = m.getActualScore1();
-        Integer actualScore2 = m.getActualScore2();
-        if (actualScore1 == null || actualScore2 == null || p.getScore1() == null || p.getScore2() == null) {
+        if (m.getActualScore1() == null || m.getActualScore2() == null
+                || p.getScore1() == null || p.getScore2() == null) {
             return null;
         }
-        if (m.isKnockout()) {
-            String predAdvancing = predictedAdvancing(m, p);
-            return ScoringService.knockoutPoints(p.getScore1(), p.getScore2(), predAdvancing,
-                    actualScore1, actualScore2, m.getAdvancingCode());
-        }
-        return ScoringService.points(p.getScore1(), p.getScore2(), actualScore1, actualScore2);
-    }
-
-    /** Druzyna typowana do awansu: przy wygranej wynika z wyniku, przy remisie z osobnego typu (karne). */
-    private static String predictedAdvancing(Match m, Prediction p) {
-        if (p.getScore1() > p.getScore2()) return m.getTeam1Code();
-        if (p.getScore1() < p.getScore2()) return m.getTeam2Code();
-        return p.getAdvancingCode();
+        return RankingService.earnedFor(m, p);
     }
 
     public String getUsername() {

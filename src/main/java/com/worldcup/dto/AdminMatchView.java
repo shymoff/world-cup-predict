@@ -11,7 +11,8 @@ public record AdminMatchView(Long id, Long tournamentId, String groupName, Strin
                              String team1Code, String team1Name,
                              String team2Code, String team2Name,
                              Integer actualScore1, Integer actualScore2,
-                             String advancingCode, long predictionCount) {
+                             String advancingCode,
+                             Integer leg, Long otherLegId, long predictionCount) {
 
     public AdminMatchView(Match m, long predictionCount) {
         this(m.getId(), m.getTournamentId(), m.getGroupName(), m.getRoundName(),
@@ -19,6 +20,6 @@ public record AdminMatchView(Long id, Long tournamentId, String groupName, Strin
                 m.getTeam1Code(), m.getTeam1Name(),
                 m.getTeam2Code(), m.getTeam2Name(),
                 m.getActualScore1(), m.getActualScore2(),
-                m.getAdvancingCode(), predictionCount);
+                m.getAdvancingCode(), m.getLeg(), m.getOtherLegId(), predictionCount);
     }
 }

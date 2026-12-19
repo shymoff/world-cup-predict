@@ -233,21 +233,33 @@ public class RankingService {
         return stats.getOrDefault(user.getUsername().toLowerCase(), Stats.EMPTY);
     }
 
-    /** Punkty za pojedynczy typ - wg zasad fazy pucharowej (z awansem) lub grupowej. */
+    /**
+     * Punkty za pojedynczy typ - wg zasad fazy grupowej, meczu pucharowego albo dwumeczu.
+     * Jedyne miejsce, w ktorym wybiera sie zasady: korzystaja z niego ranking i widoki meczow.
+     */
     public static int earnedFor(Match m, Prediction p) {
-        if (m.isKnockout()) {
+        if (m.isKnockout() && !m.isTwoLegged()) {
             return ScoringService.knockoutPoints(p.getScore1(), p.getScore2(), predictedAdvancing(m, p),
                     m.getActualScore1(), m.getActualScore2(), m.getAdvancingCode());
         }
-        return ScoringService.points(p.getScore1(), p.getScore2(),
+        int points = ScoringService.points(p.getScore1(), p.getScore2(),
                 m.getActualScore1(), m.getActualScore2());
+        String advancing = predictedAdvancing(m, p);
+        if (m.isSecondLeg() && advancing != null && advancing.equals(m.getAdvancingCode())) {
+            points += ScoringService.TIE_ADVANCING_POINTS;
+        }
+        return points;
     }
 
-    /** Druzyna typowana do awansu: przy wygranej z wyniku, przy remisie z osobnego typu (karne). */
-    private static String predictedAdvancing(Match m, Prediction p) {
-        if (!m.isKnockout()) {
+    /**
+     * Druzyna typowana do awansu. Pojedynczy mecz pucharowy: przy wygranej z wyniku, przy remisie
+     * z osobnego typu (karne). Rewanz: zawsze z osobnego typu. Grupa i pierwszy mecz: brak.
+     */
+    public static String predictedAdvancing(Match m, Prediction p) {
+        if (!m.isKnockout() || m.isFirstLeg()) {
             return null;
         }
+        if (m.isSecondLeg()) return p.getAdvancingCode();
         if (p.getScore1() > p.getScore2()) return m.getTeam1Code();
         if (p.getScore1() < p.getScore2()) return m.getTeam2Code();
         return p.getAdvancingCode();

@@ -12,6 +12,9 @@ package com.worldcup.service;
  *   2 pkt - niedokladny wynik, ale dobry typ druzyny awansujacej,
  *   1 pkt - niedokladny remis i zly typ druzyny awansujacej,
  *   0 pkt - pozostale przypadki.
+ *
+ * Dwumecz: kazdy mecz punktowany jak w grupie (3/1/0), a w rewanzu dodatkowo 2 pkt
+ * za osobny typ druzyny, ktora awansuje z pary.
  */
 public final class ScoringService {
 
@@ -20,6 +23,9 @@ public final class ScoringService {
 
     /** Punkty za trafiony typ mistrza turnieju. */
     public static final int CHAMPION_POINTS = 15;
+
+    /** Punkty za trafiony awans z dwumeczu (doliczane do punktow za wynik rewanzu). */
+    public static final int TIE_ADVANCING_POINTS = 2;
 
     public static int points(int predScore1, int predScore2, int actualScore1, int actualScore2) {
         if (predScore1 == actualScore1 && predScore2 == actualScore2) {

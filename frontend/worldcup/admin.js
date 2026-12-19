@@ -50,6 +50,25 @@ function AdminTeams({ tournament, teams, onChanged, onError, onInfo }) {
     const [code, setCode] = useState("");
     const [name, setName] = useState("");
     const [crestUrl, setCrestUrl] = useState("");
+    const [clubs, setClubs] = useState([]);
+
+    useEffect(() => {
+        api(`${API}/admin/clubs`).then((res) => res.ok && res.json()).then((list) => list && setClubs(list));
+    }, []);
+
+    // Klub ze slownika sam uzupelnia kod i herb; przy innej nazwie czyscimy tylko to, co wpisal slownik.
+    function changeName(value) {
+        const previous = findByName(clubs, name);
+        const club = findByName(clubs, value);
+        setName(value);
+        if (club) {
+            setCode(club.code);
+            setCrestUrl(club.crestUrl);
+        } else if (previous && code === previous.code && crestUrl === previous.crestUrl) {
+            setCode("");
+            setCrestUrl("");
+        }
+    }
     const [busy, setBusy] = useState(false);
 
     async function add(e) {
@@ -80,8 +99,11 @@ function AdminTeams({ tournament, teams, onChanged, onError, onInfo }) {
                 <div className="admin-form-row">
                     <label>
                         Nazwa
-                        <input value={name} placeholder="np. Real Madryt"
-                               onChange={(e) => setName(e.target.value)} />
+                        <input value={name} placeholder="np. Real Madryt" list="team-clubs"
+                               onChange={(e) => changeName(e.target.value)} />
+                        <datalist id="team-clubs">
+                            {clubs.map((c) => <option key={c.code} value={c.name} />)}
+                        </datalist>
                     </label>
                     <label>
                         Kod
@@ -93,8 +115,12 @@ function AdminTeams({ tournament, teams, onChanged, onError, onInfo }) {
                         <input value={crestUrl} placeholder="https://…/herb.png"
                                onChange={(e) => setCrestUrl(e.target.value)} />
                     </label>
+                    {crestUrl && <img className="admin-crest admin-crest-preview" src={crestUrl} alt="Podgląd herbu" />}
                     <button className="admin-btn admin-btn-primary" disabled={busy}>Dodaj</button>
                 </div>
+                <p className="admin-hint">
+                    Wybierz klub z podpowiedzi, a kod i herb uzupełnią się same. Klub spoza listy wpisz ręcznie.
+                </p>
             </form>
 
             {teams.length === 0 ? (
@@ -121,21 +147,21 @@ function AdminTeams({ tournament, teams, onChanged, onError, onInfo }) {
 // ---- Mecze ----
 
 /** Dopasowuje wpisana nazwe do pozycji slownika (dokladnie, bez rozrozniania wielkosci liter). */
-function findCountry(countries, typedName) {
+function findByName(options, typedName) {
     const q = typedName.trim().toLowerCase();
     if (!q) return null;
-    return countries.find((c) => c.name.toLowerCase() === q) || null;
+    return options.find((c) => c.name.toLowerCase() === q) || null;
 }
 
-/** Pole "wpisz kraj" z podpowiedziami z globalnego slownika - do wyboru gospodarza/gościa. */
-function CountryField({ label, listId, countries, value, onChange }) {
+/** Pole "wpisz kraj/klub" z podpowiedziami ze slownika - do wyboru gospodarza/gościa. */
+function TeamField({ label, listId, options, value, onChange }) {
     return (
         <label>
             {label}
             <input value={value} placeholder="— nieznana —" list={listId}
                    onChange={(e) => onChange(e.target.value)} />
             <datalist id={listId}>
-                {countries.map((c) => <option key={c.code} value={c.name} />)}
+                {options.map((c) => <option key={c.code} value={c.name} />)}
             </datalist>
         </label>
     );
@@ -146,27 +172,34 @@ function MatchForm({ tournament, teams, onCreated, onError }) {
     const [groupName, setGroupName] = useState("A");
     const [roundName, setRoundName] = useState(RUNDY_PUCHAROWE[0]);
     const [kickoff, setKickoff] = useState("");
+    const [twoLegs, setTwoLegs] = useState(false);
+    const [secondKickoff, setSecondKickoff] = useState("");
     const [team1, setTeam1] = useState("");
     const [team2, setTeam2] = useState("");
-    const [countries, setCountries] = useState([]);
+    const [catalog, setCatalog] = useState([]);
     const [busy, setBusy] = useState(false);
     const clubs = tournament.teamKind === "CLUB";
 
-    // Reprezentacje wybiera sie z globalnego slownika krajow wprost w formularzu meczu -
-    // druzyna dopisuje sie do rozgrywek sama, bez osobnego kroku "dodaj druzyne".
+    // Druzyne wybiera sie z globalnego slownika (krajow albo klubow) wprost w formularzu meczu -
+    // dopisuje sie do rozgrywek sama, bez osobnego kroku "dodaj druzyne".
     useEffect(() => {
-        if (clubs) return;
-        api(`${API}/admin/countries`).then((res) => res.ok && res.json()).then((list) => list && setCountries(list));
+        api(`${API}/admin/${clubs ? "clubs" : "countries"}`)
+            .then((res) => res.ok && res.json()).then((list) => list && setCatalog(list));
     }, [clubs]);
 
-    // Rejestruje w rozgrywkach kraj wybrany w formularzu, jesli jeszcze go tam nie ma.
+    // Kluby dodane recznie (spoza slownika) tez musza byc do wyboru; te z rozgrywek maja pierwszenstwo.
+    const options = clubs
+        ? [...teams, ...catalog.filter((c) => !teams.some((t) => t.code === c.code))]
+        : catalog;
+
+    // Rejestruje w rozgrywkach druzyne wybrana w formularzu, jesli jeszcze go tam nie ma.
     // 400 (kod juz istnieje) traktujemy jako sukces - inny mecz go juz dopisal.
-    async function ensureTeam(country) {
-        if (!country || teams.some((t) => t.code === country.code)) return true;
+    async function ensureTeam(team) {
+        if (!team || teams.some((t) => t.code === team.code)) return true;
         const res = await api(`${API}/admin/tournaments/${tournament.id}/teams`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ code: country.code, name: country.name, crestUrl: null }),
+            body: JSON.stringify({ code: team.code, name: team.name, crestUrl: team.crestUrl || null }),
         });
         return res.ok || res.status === 400;
     }
@@ -174,23 +207,21 @@ function MatchForm({ tournament, teams, onCreated, onError }) {
     async function submit(e) {
         e.preventDefault();
 
-        let team1Code = team1;
-        let team2Code = team2;
-        if (!clubs) {
-            const c1 = findCountry(countries, team1);
-            const c2 = findCountry(countries, team2);
-            if ((team1.trim() && !c1) || (team2.trim() && !c2)) {
-                return onError("Wybierz kraj z podpowiedzi (zacznij pisać nazwę)");
-            }
-            setBusy(true);
-            if (!(await ensureTeam(c1)) || !(await ensureTeam(c2))) {
-                setBusy(false);
-                return onError("Nie udało się zarejestrować drużyny w rozgrywkach");
-            }
-            team1Code = c1 ? c1.code : "";
-            team2Code = c2 ? c2.code : "";
-        } else {
-            setBusy(true);
+        const c1 = findByName(options, team1);
+        const c2 = findByName(options, team2);
+        if ((team1.trim() && !c1) || (team2.trim() && !c2)) {
+            return onError(clubs
+                ? "Wybierz klub z podpowiedzi albo dodaj go w zakładce Drużyny"
+                : "Wybierz kraj z podpowiedzi (zacznij pisać nazwę)");
+        }
+        const withSecondLeg = stage === "knockout" && twoLegs;
+        if (withSecondLeg && !secondKickoff) {
+            return onError("Podaj datę rewanżu");
+        }
+        setBusy(true);
+        if (!(await ensureTeam(c1)) || !(await ensureTeam(c2))) {
+            setBusy(false);
+            return onError("Nie udało się zarejestrować drużyny w rozgrywkach");
         }
 
         const res = await api(`${API}/admin/tournaments/${tournament.id}/matches`, {
@@ -200,14 +231,15 @@ function MatchForm({ tournament, teams, onCreated, onError }) {
                 groupName: stage === "group" ? groupName : null,
                 roundName: stage === "knockout" ? roundName : null,
                 kickoffUtc: toIsoUtc(kickoff),
-                team1Code: team1Code || null,
-                team2Code: team2Code || null,
+                team1Code: c1 ? c1.code : null,
+                team2Code: c2 ? c2.code : null,
+                secondLegKickoffUtc: withSecondLeg ? toIsoUtc(secondKickoff) : null,
             }),
         });
         setBusy(false);
         if (!res.ok) return onError(await adminError(res, "Nie udało się dodać meczu"));
         setTeam1(""); setTeam2("");
-        onCreated();
+        onCreated(withSecondLeg);
     }
 
     return (
@@ -235,25 +267,29 @@ function MatchForm({ tournament, teams, onCreated, onError }) {
                     </label>
                 )}
                 <label>
-                    Początek meczu
+                    {stage === "knockout" && twoLegs ? "Pierwszy mecz" : "Początek meczu"}
                     <input type="datetime-local" value={kickoff}
                            onChange={(e) => setKickoff(e.target.value)} />
                 </label>
-            </div>
-            <div className="admin-form-row">
-                {clubs ? (
-                    <React.Fragment>
-                        <TeamSelect label="Gospodarz" teams={teams} value={team1} onChange={setTeam1} />
-                        <TeamSelect label="Gość" teams={teams} value={team2} onChange={setTeam2} />
-                    </React.Fragment>
-                ) : (
-                    <React.Fragment>
-                        <CountryField label="Gospodarz" listId="match-team1-countries"
-                                      countries={countries} value={team1} onChange={setTeam1} />
-                        <CountryField label="Gość" listId="match-team2-countries"
-                                      countries={countries} value={team2} onChange={setTeam2} />
-                    </React.Fragment>
+                {stage === "knockout" && twoLegs && (
+                    <label>
+                        Rewanż
+                        <input type="datetime-local" value={secondKickoff} min={kickoff}
+                               onChange={(e) => setSecondKickoff(e.target.value)} />
+                    </label>
                 )}
+            </div>
+            {stage === "knockout" && (
+                <label className="admin-check">
+                    <input type="checkbox" checked={twoLegs} onChange={(e) => setTwoLegs(e.target.checked)} />
+                    Dwumecz (mecz i rewanż, awans z sumy bramek)
+                </label>
+            )}
+            <div className="admin-form-row">
+                <TeamField label="Gospodarz" listId="match-team1-options"
+                           options={options} value={team1} onChange={setTeam1} />
+                <TeamField label="Gość" listId="match-team2-options"
+                           options={options} value={team2} onChange={setTeam2} />
                 <button className="admin-btn admin-btn-primary" disabled={busy}>
                     {busy ? "Zapisywanie…" : "Dodaj mecz"}
                 </button>
@@ -279,7 +315,7 @@ function TeamSelect({ label, teams, value, onChange }) {
     );
 }
 
-function AdminMatchRow({ match, teams, onChanged, onError, onInfo }) {
+function AdminMatchRow({ match, matches, teams, onChanged, onError, onInfo }) {
     const [s1, setS1] = useState(match.actualScore1 ?? "");
     const [s2, setS2] = useState(match.actualScore2 ?? "");
     const [adv, setAdv] = useState(match.advancingCode ?? "");
@@ -288,7 +324,12 @@ function AdminMatchRow({ match, teams, onChanged, onError, onInfo }) {
 
     const knockout = !!match.roundName;
     const isDraw = s1 !== "" && s2 !== "" && Number(s1) === Number(s2);
-    const needsAdvancing = knockout && isDraw;
+    // Dwumecz: o karne pytamy tylko w rewanzu i tylko przy rownej sumie bramek.
+    const otherLeg = match.leg ? matches.find((m) => m.id === match.otherLegId) : null;
+    const waitsForFirstLeg = match.leg === 2 && otherLeg && otherLeg.actualScore1 === null;
+    const aggregateDraw = match.leg === 2 && otherLeg && !waitsForFirstLeg && s1 !== "" && s2 !== ""
+        && Number(s1) + otherLeg.actualScore2 === Number(s2) + otherLeg.actualScore1;
+    const needsAdvancing = match.leg ? aggregateDraw : knockout && isDraw;
 
     async function saveResult() {
         setBusy(true);
@@ -334,6 +375,9 @@ function AdminMatchRow({ match, teams, onChanged, onError, onInfo }) {
         <div className="admin-match">
             <div className="admin-match-main">
                 <span className="admin-match-tag">{match.roundName || `Grupa ${match.groupName}`}</span>
+                {match.leg && (
+                    <span className="admin-match-tag">{match.leg === 1 ? "Pierwszy mecz" : "Rewanż"}</span>
+                )}
                 <span className="admin-match-time">{toLocalInput(match.kickoffUtc).replace("T", " ")}</span>
                 <span className="admin-match-teams">
                     {match.team1Name || "—"} <span className="admin-vs">vs</span> {match.team2Name || "—"}
@@ -366,9 +410,13 @@ function AdminMatchRow({ match, teams, onChanged, onError, onInfo }) {
                 <button className="admin-x" title="Usuń mecz" onClick={removeMatch}>×</button>
             </div>
 
+            {waitsForFirstLeg && (
+                <p className="admin-hint">Wynik rewanżu wpiszesz po uzupełnieniu pierwszego meczu.</p>
+            )}
+
             {needsAdvancing && (
                 <div className="admin-advancing">
-                    <span>Remis — kto awansował po karnych?</span>
+                    <span>{match.leg ? "Równa suma bramek" : "Remis"} — kto awansował po karnych?</span>
                     <label>
                         <input type="radio" name={`adv-${match.id}`} checked={adv === match.team1Code}
                                onChange={() => setAdv(match.team1Code)} />
@@ -383,14 +431,22 @@ function AdminMatchRow({ match, teams, onChanged, onError, onInfo }) {
             )}
 
             {editing && (
-                <AdminMatchEdit match={match} teams={teams} onChanged={onChanged}
+                <AdminMatchEdit match={match} matches={matches} teams={teams} onChanged={onChanged}
                                 onError={onError} onInfo={onInfo} onClose={() => setEditing(false)} />
             )}
         </div>
     );
 }
 
-function AdminMatchEdit({ match, teams, onChanged, onError, onInfo, onClose }) {
+/** Mecze, ktore moga byc rewanzem wskazanego: ta sama runda, te same druzyny z zamienionym gospodarzem. */
+function secondLegCandidates(match, matches) {
+    if (!match.roundName || match.leg || !match.team1Code || !match.team2Code) return [];
+    return matches.filter((m) => !m.leg && m.roundName === match.roundName
+        && m.team1Code === match.team2Code && m.team2Code === match.team1Code
+        && new Date(m.kickoffUtc) > new Date(match.kickoffUtc));
+}
+
+function AdminMatchEdit({ match, matches, teams, onChanged, onError, onInfo, onClose }) {
     const [team1, setTeam1] = useState(match.team1Code || "");
     const [team2, setTeam2] = useState(match.team2Code || "");
     const [kickoff, setKickoff] = useState(toLocalInput(match.kickoffUtc));
@@ -416,6 +472,22 @@ function AdminMatchEdit({ match, teams, onChanged, onError, onInfo, onClose }) {
         onChanged();
     }
 
+    const candidates = secondLegCandidates(match, matches);
+
+    async function changeLink(method, body, message) {
+        setBusy(true);
+        const res = await api(`${API}/admin/matches/${match.id}/second-leg`, {
+            method,
+            headers: { "Content-Type": "application/json" },
+            body: body && JSON.stringify(body),
+        });
+        setBusy(false);
+        if (!res.ok) return onError(await adminError(res, "Nie udało się zmienić dwumeczu"));
+        onInfo(message);
+        onClose();
+        onChanged();
+    }
+
     return (
         <div className="admin-match-edit">
             <TeamSelect label="Gospodarz" teams={teams} value={team1} onChange={setTeam1} />
@@ -425,6 +497,18 @@ function AdminMatchEdit({ match, teams, onChanged, onError, onInfo, onClose }) {
                 <input type="datetime-local" value={kickoff} onChange={(e) => setKickoff(e.target.value)} />
             </label>
             <button className="admin-btn admin-btn-primary" disabled={busy} onClick={save}>Zapisz mecz</button>
+            {match.leg ? (
+                <button className="admin-btn" disabled={busy}
+                        onClick={() => changeLink("DELETE", null, "Dwumecz rozłączony")}>Rozłącz dwumecz</button>
+            ) : candidates.map((m) => (
+                <button key={m.id} className="admin-btn" disabled={busy}
+                        onClick={() => changeLink("PUT", { secondLegId: m.id }, "Mecze połączone w dwumecz")}>
+                    Połącz z rewanżem {toLocalInput(m.kickoffUtc).replace("T", " ")}
+                </button>
+            ))}
+            {match.leg && (
+                <p className="admin-hint">Zmiana drużyn przeniesie się też na drugi mecz dwumeczu.</p>
+            )}
         </div>
     );
 }
@@ -621,7 +705,7 @@ function AdminPanel() {
             ) : (
                 <div className="admin-section">
                     <MatchForm tournament={tournament} teams={teams}
-                               onCreated={() => { notifyInfo("Mecz dodany"); refresh(); }}
+                               onCreated={(pair) => { notifyInfo(pair ? "Dwumecz dodany" : "Mecz dodany"); refresh(); }}
                                onError={notifyError} />
                     <MatchDateFilter value={dateFilter} onChange={setDateFilter}
                                      shown={visibleMatches.length} total={matches.length} />
@@ -631,7 +715,7 @@ function AdminPanel() {
                         <p className="admin-empty">Brak meczów w wybranym dniu.</p>
                     ) : (
                         visibleMatches.map((m) => (
-                            <AdminMatchRow key={m.id} match={m} teams={teams} onChanged={refresh}
+                            <AdminMatchRow key={m.id} match={m} matches={matches} teams={teams} onChanged={refresh}
                                            onError={notifyError} onInfo={notifyInfo} />
                         ))
                     )}

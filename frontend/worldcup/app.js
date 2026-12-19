@@ -79,7 +79,7 @@ function meczeWord(n) {
 
 function Flag({ code, name, crest }) {
     // Kluby maja herb pod wlasnym adresem; reprezentacje - flage wyliczana z kodu ISO.
-    return <img className="flag" src={crest || flagUrl(code)} alt={name} title={name} loading="lazy" />;
+    return <img className={"flag" + (crest ? " crest" : "")} src={crest || flagUrl(code)} alt={name} title={name} loading="lazy" />;
 }
 
 // ---- Typy innych uzytkownikow na zablokowany mecz (widoczne dopiero po jego rozpoczeciu) ----
@@ -551,14 +551,16 @@ function KnockoutMatchRow({ match, onSaved }) {
     const locked = !teamsKnown || new Date() >= new Date(match.kickoffUtc);
     const bothFilled = s1 !== "" && s2 !== "";
     const isDraw = bothFilled && Number(s1) === Number(s2);
-    // Przy remisie trzeba wskazac druzyne awansujaca (karne); przy wygranej wynika z wyniku.
-    const advForDraw = isDraw ? adv : "";
-    const complete = bothFilled && (!isDraw || adv !== "");
+    // Pojedynczy mecz: awans wskazuje sie tylko przy remisie (karne). Dwumecz: w pierwszym meczu
+    // nigdy, w rewanzu zawsze - bo o awansie decyduje suma bramek, a nie wynik rewanzu.
+    const needsAdvancing = match.leg === 2 ? teamsKnown : !match.leg && isDraw;
+    const advToSave = needsAdvancing ? adv : "";
+    const complete = bothFilled && (!needsAdvancing || adv !== "");
 
     const dirty =
         String(s1) !== String(match.score1 ?? "") ||
         String(s2) !== String(match.score2 ?? "") ||
-        String(advForDraw) !== String(isDrawSaved(match) ? (match.advancing ?? "") : "");
+        String(advToSave) !== String(savedAdvancing(match));
 
     async function save() {
         if (!complete || locked) return;
@@ -569,7 +571,7 @@ function KnockoutMatchRow({ match, onSaved }) {
             body: JSON.stringify({
                 score1: Number(s1),
                 score2: Number(s2),
-                advancingCode: isDraw ? adv : null,
+                advancingCode: needsAdvancing ? adv : null,
             }),
         });
         setSaving(false);
@@ -609,7 +611,7 @@ function KnockoutMatchRow({ match, onSaved }) {
                 <span className="dot">·</span>
                 <span className="kick">🕑 {t.pl}</span>
                 <span className="dot">·</span>
-                <span className="grp">Faza pucharowa</span>
+                <span className="grp">{match.leg === 1 ? "Pierwszy mecz" : match.leg === 2 ? "Rewanż" : "Faza pucharowa"}</span>
                 {hasActual && (
                     <React.Fragment>
                         <span className="dot">·</span>
@@ -644,9 +646,9 @@ function KnockoutMatchRow({ match, onSaved }) {
                 <span className={"name" + (match.team2Code ? "" : " tbd")}>{match.team2Name || "do ustalenia"}</span>
             </div>
 
-            {isDraw && (
+            {needsAdvancing && (
                 <div className="advancing-pick">
-                    <span className="advancing-label">Kto awansuje po karnych?</span>
+                    <span className="advancing-label">{match.leg === 2 ? "Kto awansuje z dwumeczu?" : "Kto awansuje po karnych?"}</span>
                     <div className="advancing-options">
                         <button type="button" disabled={locked}
                                 className={"adv-btn" + (adv === match.team1Code ? " active" : "")}
@@ -684,7 +686,7 @@ function KnockoutMatchRow({ match, onSaved }) {
                             </button>
                         )}
                         {justSaved && <span className="saved-badge">✓ zapisano</span>}
-                        {isDraw && adv === "" && (
+                        {bothFilled && needsAdvancing && adv === "" && (
                             <span className="advancing-hint">Wskaż drużynę awansującą</span>
                         )}
                     </React.Fragment>
@@ -694,9 +696,41 @@ function KnockoutMatchRow({ match, onSaved }) {
     );
 }
 
-// Czy zapisany typ to remis (wtedy ma znaczenie zapamietany kod awansu)
-function isDrawSaved(match) {
-    return match.score1 != null && match.score2 != null && match.score1 === match.score2;
+// Zapisany osobny typ na awans: w rewanzu zawsze, w pojedynczym meczu tylko przy remisie.
+function savedAdvancing(match) {
+    const drawSaved = match.score1 != null && match.score1 === match.score2;
+    return (match.leg === 2 || (!match.leg && drawSaved)) ? (match.advancing ?? "") : "";
+}
+
+// ---- Dwumecz: mecz i rewanz razem, z suma bramek z perspektywy gospodarza pierwszego meczu ----
+function TwoLegTie({ first, second, onSaved }) {
+    const firstPlayed = first.actualScore1 != null;
+    const secondPlayed = second.actualScore1 != null;
+    const sum1 = (first.actualScore1 ?? 0) + (second.actualScore2 ?? 0);
+    const sum2 = (first.actualScore2 ?? 0) + (second.actualScore1 ?? 0);
+    const advancing = second.actualAdvancing === first.team1Code ? first.team1Name : first.team2Name;
+
+    return (
+        <div className="tie">
+            <div className="tie-head">
+                <span className="tie-teams">
+                    {first.team1Name || "do ustalenia"} – {first.team2Name || "do ustalenia"}
+                </span>
+                {firstPlayed && (
+                    <span className="tie-score">
+                        {secondPlayed ? "Suma" : "Po pierwszym meczu"}: <strong>{sum1}:{sum2}</strong>
+                    </span>
+                )}
+                {secondPlayed && second.actualAdvancing && (
+                    <span className="tie-advancing">
+                        Awans: {advancing}{sum1 === sum2 ? " (karne)" : ""}
+                    </span>
+                )}
+            </div>
+            <KnockoutMatchRow match={first} onSaved={onSaved} />
+            <KnockoutMatchRow match={second} onSaved={onSaved} />
+        </div>
+    );
 }
 
 // ---- Faza pucharowa: typ na mistrza + mecze pogrupowane wg rund ----
@@ -730,6 +764,16 @@ function KnockoutStage({ matches, onSaved }) {
                     <li><strong>2 pkt</strong> — niedokładny wynik, ale trafiony awans</li>
                     <li><strong>1 pkt</strong> — niedokładny remis i zły typ drużyny awansującej</li>
                 </ul>
+                {matches.some((m) => m.leg) && (
+                    <React.Fragment>
+                        <h3>Dwumecze</h3>
+                        <ul>
+                            <li><strong>3 pkt</strong> — dokładny wynik meczu</li>
+                            <li><strong>1 pkt</strong> — trafione rozstrzygnięcie (wygrana lub remis)</li>
+                            <li><strong>+2 pkt</strong> — trafiony awans z pary, typowany przy rewanżu</li>
+                        </ul>
+                    </React.Fragment>
+                )}
             </div>
             {rounds.length === 0 ? (
                 <div className="knockout-section"><p className="knockout-placeholder">Mecze fazy pucharowej nie zostały jeszcze dodane. Pojawią się tutaj po zakończeniu fazy grupowej.</p></div>
@@ -737,9 +781,14 @@ function KnockoutStage({ matches, onSaved }) {
                 rounds.map((runda) => (
                     <div className="knockout-section" key={runda}>
                         <h2>{runda}</h2>
-                        {byRound.get(runda).map((m) => (
-                            <KnockoutMatchRow key={m.id} match={m} onSaved={onSaved} />
-                        ))}
+                        {byRound.get(runda).map((m) => {
+                            const other = m.leg && matches.find((x) => x.id === m.otherLegId);
+                            if (!other) return <KnockoutMatchRow key={m.id} match={m} onSaved={onSaved} />;
+                            // Rewanz rysuje sie razem z pierwszym meczem
+                            return m.leg === 1
+                                ? <TwoLegTie key={m.id} first={m} second={other} onSaved={onSaved} />
+                                : null;
+                        })}
                     </div>
                 ))
             )}
@@ -912,6 +961,9 @@ function App({ user, onLogout }) {
                 )}
             </div>
 
+            {matches.some((m) => m.team1Crest || m.team2Crest) && (
+                <p className="crest-credit">Herby klubów: Football-Data.org i TheSportsDB</p>
+            )}
         </div>
     );
 }

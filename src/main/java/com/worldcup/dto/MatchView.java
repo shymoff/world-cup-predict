@@ -2,7 +2,7 @@ package com.worldcup.dto;
 
 import com.worldcup.model.Match;
 import com.worldcup.model.Prediction;
-import com.worldcup.service.ScoringService;
+import com.worldcup.service.RankingService;
 
 /**
  * Mecz wraz z typem ZALOGOWANEGO uzytkownika.
@@ -27,6 +27,8 @@ public class MatchView {
     private final Integer actualScore2;
     private final Integer pointsEarned;
     private final String roundName;       // null => mecz fazy grupowej; inaczej runda pucharowa
+    private final Integer leg;            // 1 = pierwszy mecz dwumeczu, 2 = rewanz, null = pojedynczy
+    private final Long otherLegId;
     private final String advancing;        // kod ISO druzyny typowanej do awansu (faza pucharowa)
     private final String actualAdvancing;  // kod ISO druzyny, ktora faktycznie awansowala
 
@@ -48,12 +50,14 @@ public class MatchView {
         this.actualScore1 = m.getActualScore1();
         this.actualScore2 = m.getActualScore2();
         this.roundName = m.getRoundName();
+        this.leg = m.getLeg();
+        this.otherLegId = m.getOtherLegId();
         this.actualAdvancing = m.getAdvancingCode();
         if (p != null && p.getScore1() != null && p.getScore2() != null) {
             this.score1 = p.getScore1();
             this.score2 = p.getScore2();
             this.played = true;
-            this.advancing = predictedAdvancing(m, p);
+            this.advancing = RankingService.predictedAdvancing(m, p);
         } else {
             this.score1 = null;
             this.score2 = null;
@@ -61,31 +65,18 @@ public class MatchView {
             this.advancing = null;
         }
         if (actualScore1 != null && actualScore2 != null) {
-            this.pointsEarned = computePoints(m);
+            this.pointsEarned = played ? RankingService.earnedFor(m, p) : 0;
         } else {
             this.pointsEarned = null;
         }
     }
 
-    /** Druzyna typowana do awansu: przy wygranej wynika z wyniku, przy remisie z osobnego typu (karne). */
-    private String predictedAdvancing(Match m, Prediction p) {
-        if (!m.isKnockout()) {
-            return null;
-        }
-        if (score1 > score2) return m.getTeam1Code();
-        if (score1 < score2) return m.getTeam2Code();
-        return p.getAdvancingCode();
+    public Integer getLeg() {
+        return leg;
     }
 
-    private Integer computePoints(Match m) {
-        if (!this.played) {
-            return 0;
-        }
-        if (m.isKnockout()) {
-            return ScoringService.knockoutPoints(score1, score2, advancing,
-                    actualScore1, actualScore2, actualAdvancing);
-        }
-        return ScoringService.points(score1, score2, actualScore1, actualScore2);
+    public Long getOtherLegId() {
+        return otherLegId;
     }
 
     public Long getId() {

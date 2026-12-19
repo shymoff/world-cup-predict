@@ -45,6 +45,10 @@ public class Match {
     // Faza pucharowa: kod ISO druzyny, ktora awansowala do nastepnej fazy (po ew. karnych).
     // Dla rozstrzygnietych meczow rowny zwyciezcy; przy remisie uzupelniany osobno (karne).
     private String advancingCode;
+    // Dwumecz: 1 = pierwszy mecz, 2 = rewanz, null = pojedynczy mecz. Oba mecze wskazuja na siebie
+    // przez otherLegId, a druzyne awansujaca (advancingCode) trzyma tylko rewanz.
+    private Integer leg;
+    private Long otherLegId;
     // Identyfikator meczu w football-data.org (klucz do synchronizacji meczow pucharowych).
     private Long externalId;
 
@@ -183,6 +187,34 @@ public class Match {
 
     public boolean isKnockout() {
         return roundName != null;
+    }
+
+    public Integer getLeg() {
+        return leg;
+    }
+
+    public void setLeg(Integer leg) {
+        this.leg = leg;
+    }
+
+    public Long getOtherLegId() {
+        return otherLegId;
+    }
+
+    public void setOtherLegId(Long otherLegId) {
+        this.otherLegId = otherLegId;
+    }
+
+    public boolean isTwoLegged() {
+        return leg != null;
+    }
+
+    public boolean isFirstLeg() {
+        return leg != null && leg == 1;
+    }
+
+    public boolean isSecondLeg() {
+        return leg != null && leg == 2;
     }
 
     public String getAdvancingCode() {

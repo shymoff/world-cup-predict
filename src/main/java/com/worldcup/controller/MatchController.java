@@ -140,7 +140,10 @@ public class MatchController {
             prediction.setScore2(s2);
             // Faza pucharowa: przy remisie zapamietujemy typ druzyny awansujacej (karne).
             // Przy rozstrzygnieciu awans wynika z wyniku, wiec dodatkowy typ nie jest potrzebny.
-            if (match.isKnockout() && s1 == s2) {
+            // Rewanz dwumeczu: awans zalezy od sumy bramek, wiec typ jest osobny przy kazdym wyniku.
+            boolean picksAdvancing = match.isSecondLeg()
+                    || (match.isKnockout() && !match.isFirstLeg() && s1 == s2);
+            if (picksAdvancing && match.hasTeams()) {
                 String adv = request.getAdvancingCode();
                 boolean valid = match.getTeam1Code().equals(adv) || match.getTeam2Code().equals(adv);
                 prediction.setAdvancingCode(valid ? adv : null);
