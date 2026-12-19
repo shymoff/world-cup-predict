@@ -32,23 +32,8 @@ function meczeWord(n) {
     return "meczów";
 }
 
-function Logo({ size = 40 }) {
-    return (
-        <svg className="logo-mark" style={{ width: size, height: size }} viewBox="0 0 40 40" aria-hidden="true">
-            <rect x="4" y="4" width="32" height="32" rx="9" fill="url(#lg)"/>
-            <path d="M14 28V12h7a5 5 0 0 1 0 10h-4" fill="none" stroke="#0a0a0b" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"/>
-            <defs>
-                <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor="#fb923c"/>
-                    <stop offset="100%" stopColor="#ea580c"/>
-                </linearGradient>
-            </defs>
-        </svg>
-    );
-}
-
-function Wordmark() {
-    return <span className="wordmark">Parlay<span className="wordmark-accent">Hub</span></span>;
+function Logo() {
+    return <img src="/logo.png" alt="ParlayHub" className="logo-mark" />;
 }
 
 // ---- Polka z trofeami ----
@@ -58,34 +43,13 @@ const TROPHIES = [
     { id: "euro", name: "Euro", image: "worldcup/euro_trophy.png", match: /euro/i, teamKind: "NATIONAL" },
     { id: "nations", name: "Liga Narodów", image: "worldcup/nations_league_trophy.png", match: /liga narodów|nations/i, teamKind: "NATIONAL" },
     { id: "club", name: "Klubowe MŚ", image: "worldcup/club_world_club_trophy.png", match: /klubowe|club/i, teamKind: "CLUB" },
+    { id: "ucl", name: "Liga Mistrzów", image: "worldcup/ucl_trophy.png", match: /liga mistrzów|champions/i, teamKind: "CLUB" },
 ];
 
-// Medal SVG za 2. (srebro) lub 3. (braz) miejsce
+// Medal za 2. (srebro) lub 3. (braz) miejsce
 function Medal({ place }) {
-    const disc = place === 2
-        ? { light: "#e8eaee", mid: "#b6bcc6", dark: "#8a91a0", rim: "#6b7280" }
-        : { light: "#e8a662", mid: "#c67c33", dark: "#9a5a1e", rim: "#7c4a16" };
-    const gid = `medal${place}`;
-    return (
-        <svg className="medal-svg" viewBox="0 0 80 110" aria-hidden="true">
-            <defs>
-                <linearGradient id={`${gid}-d`} x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor={disc.light}/>
-                    <stop offset="55%" stopColor={disc.mid}/>
-                    <stop offset="100%" stopColor={disc.dark}/>
-                </linearGradient>
-            </defs>
-            {/* wstazka */}
-            <path d="M26 2 L40 34 L54 2 L70 2 L48 48 L32 48 L10 2 Z" fill="#b91c1c"/>
-            <path d="M26 2 L40 34 L32 48 L10 2 Z" fill="#dc2626"/>
-            {/* krazek */}
-            <circle cx="40" cy="72" r="34" fill={disc.rim}/>
-            <circle cx="40" cy="72" r="30" fill={`url(#${gid}-d)`}/>
-            <circle cx="40" cy="72" r="24" fill="none" stroke={disc.rim} strokeWidth="2" opacity="0.55"/>
-            <text x="40" y="84" textAnchor="middle" fontFamily="Sora, sans-serif" fontWeight="800"
-                  fontSize="34" fill={disc.rim}>{place}</text>
-        </svg>
-    );
+    const image = place === 2 ? "worldcup/2nd_medal.png" : "worldcup/3rd_medal.png";
+    return <img src={image} alt={`${place}. miejsce`} className="medal-img" loading="lazy" />;
 }
 
 function TrophyShelf({ wonTournaments }) {
@@ -106,26 +70,26 @@ function TrophyShelf({ wonTournaments }) {
             <h3 className="section-heading">🏆 Gablota</h3>
             <div className="trophy-shelf">
                 {groups.map((g) => (
-                    <div key={g.id} className="trophy-group" title={g.name}>
-                        <div className={"trophy-img-wrap" + (g.gold === 0 ? " shelf-item-empty" : "")}>
-                            <img src={g.image} alt={g.name} loading="lazy" />
-                            <span className="trophy-count">{g.gold}</span>
+                    <div key={g.id} className="trophy-unit">
+                        <div className="trophy-group" title={g.name}>
+                            <div className={"trophy-img-wrap" + (g.gold === 0 ? " shelf-item-empty" : "")}>
+                                <img src={g.image} alt={g.name} loading="lazy" />
+                                <span className="trophy-count">{g.gold}</span>
+                            </div>
+                            <div className="medal-pair">
+                                <div className={"medal-wrap" + (g.silver === 0 ? " shelf-item-empty" : "")}>
+                                    <Medal place={2} />
+                                    <span className="trophy-count medal-count">{g.silver}</span>
+                                </div>
+                                <div className={"medal-wrap" + (g.bronze === 0 ? " shelf-item-empty" : "")}>
+                                    <Medal place={3} />
+                                    <span className="trophy-count medal-count">{g.bronze}</span>
+                                </div>
+                            </div>
                         </div>
-                        <div className={"medal-wrap" + (g.silver === 0 ? " shelf-item-empty" : "")}>
-                            <Medal place={2} />
-                            <span className="trophy-count medal-count">{g.silver}</span>
-                        </div>
-                        <div className={"medal-wrap" + (g.bronze === 0 ? " shelf-item-empty" : "")}>
-                            <Medal place={3} />
-                            <span className="trophy-count medal-count">{g.bronze}</span>
-                        </div>
+                        <div className="shelf-board" />
+                        <div className={"trophy-name" + (g.gold + g.silver + g.bronze === 0 ? " trophy-name-empty" : "")}>{g.name}</div>
                     </div>
-                ))}
-            </div>
-            <div className="shelf-board" />
-            <div className="trophy-labels">
-                {groups.map((g) => (
-                    <span key={g.id} className={"trophy-name" + (g.gold + g.silver + g.bronze === 0 ? " trophy-name-empty" : "")}>{g.name}</span>
                 ))}
             </div>
         </section>
@@ -263,7 +227,6 @@ function Header({ user, onLogout }) {
         <header className="hub-header">
             <a className="brand" href="/">
                 <Logo/>
-                <Wordmark/>
             </a>
             <div className="userbar">
                 <a className="user-chip" href="/account" title="Twoje konto">
@@ -629,8 +592,7 @@ function Login({ onLogin }) {
         <div className="login-wrap">
             <form className="login-card" onSubmit={submit}>
                 <div className="login-brand">
-                    <Logo size={52}/>
-                    <Wordmark/>
+                    <Logo/>
                 </div>
                 <p className="login-sub">
                     {isRegister ? "Załóż konto, aby dołączyć do gry" : "Zaloguj się, aby wejść"}
@@ -679,8 +641,7 @@ function WakeScreen() {
             <div className="login-card wake-card">
                 <div className="wake-spinner" />
                 <div className="login-brand">
-                    <Logo size={52}/>
-                    <Wordmark/>
+                    <Logo/>
                 </div>
                 <p className="login-sub">Serwer się uruchamia po dłuższej nieaktywności…</p>
                 <p className="wake-sub">To może potrwać do minuty. Strona załaduje się sama.</p>

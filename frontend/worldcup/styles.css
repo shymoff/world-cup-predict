@@ -210,28 +210,14 @@ header.app-header .tagline {
 }
 
 .logo-mark {
-    width: 34px;
+    display: block;
     height: 34px;
-    filter: drop-shadow(0 4px 14px rgba(249, 115, 22, 0.35));
-}
-
-.wordmark {
-    font-family: "Sora", "Inter", sans-serif;
-    font-weight: 800;
-    font-size: 19px;
-    letter-spacing: 0.2px;
-}
-
-.wordmark-accent {
-    background: linear-gradient(120deg, #fb923c, #ea580c);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
+    width: auto;
 }
 
 @media (max-width: 480px) {
-    .wordmark {
-        display: none;
+    .logo-mark {
+        height: 20px;
     }
 }
 

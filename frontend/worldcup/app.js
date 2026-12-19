@@ -283,7 +283,7 @@ function DayCard({ date, matches, onSaved }) {
 }
 
 // ---- Ranking wszystkich zarejestrowanych uzytkownikow ----
-const MEDALE = ["🥇", "🥈", "🥉"];
+const MEDAL_IMAGES = { 2: "2nd_medal.png", 3: "3rd_medal.png" };
 
 // Puchar za 1. miejsce dobierany po nazwie rozgrywek (te same reguly co polka z trofeami na
 // stronie glownej, landing.js). Brak dopasowania = zwykly zloty medal.
@@ -292,6 +292,7 @@ const TROPHY_IMAGES = [
     { match: /euro/i, image: "euro_trophy.png" },
     { match: /liga narodów|nations/i, image: "nations_league_trophy.png" },
     { match: /klubowe|club/i, image: "club_world_club_trophy.png" },
+    { match: /liga mistrzów|champions/i, image: "ucl_trophy.png" },
 ];
 
 function trophyImageFor(tournamentName) {
@@ -337,7 +338,9 @@ function Leaderboard({ me, tournamentName }) {
                                 <td className="lb-rank">
                                     {i === 0 && trophyImage ? (
                                         <img src={trophyImage} alt="1. miejsce" className="trophy-icon" />
-                                    ) : i < 3 ? MEDALE[i] : i + 1}
+                                    ) : i === 0 ? "🥇" : MEDAL_IMAGES[i + 1] ? (
+                                        <img src={MEDAL_IMAGES[i + 1]} alt={`${i + 1}. miejsce`} className="trophy-icon" />
+                                    ) : i + 1}
                                 </td>
                                 <td className="lb-name">
                                     {e.username}
@@ -846,17 +849,7 @@ function App({ user, onLogout }) {
             <header className="app-header">
                 <div className="topbar">
                     <a className="brand" href="/" title="Wróć na stronę główną ParlayHub">
-                        <svg className="logo-mark" viewBox="0 0 40 40" aria-hidden="true">
-                            <rect x="4" y="4" width="32" height="32" rx="9" fill="url(#lg)"/>
-                            <path d="M14 28V12h7a5 5 0 0 1 0 10h-4" fill="none" stroke="#0a0a0b" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"/>
-                            <defs>
-                                <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
-                                    <stop offset="0%" stopColor="#fb923c"/>
-                                    <stop offset="100%" stopColor="#ea580c"/>
-                                </linearGradient>
-                            </defs>
-                        </svg>
-                        <span className="wordmark">Parlay<span className="wordmark-accent">Hub</span></span>
+                        <img src="/logo.png" alt="ParlayHub" className="logo-mark" />
                     </a>
                     <div className="userbar">
                         <a className="user-chip user-chip-btn" href="/account" title="Twoje konto na ParlayHub">

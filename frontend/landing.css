@@ -77,23 +77,9 @@ h1, h2, h3 {
 }
 
 .logo-mark {
-    width: 40px;
+    display: block;
     height: 40px;
-    filter: drop-shadow(0 4px 14px rgba(249, 115, 22, 0.35));
-}
-
-.wordmark {
-    font-family: "Sora", sans-serif;
-    font-weight: 800;
-    font-size: 24px;
-    letter-spacing: 0.2px;
-}
-
-.wordmark-accent {
-    background: linear-gradient(120deg, var(--accent-bright), var(--accent-deep));
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
+    width: auto;
 }
 
 /* ---------- Hero ---------- */
@@ -361,8 +347,8 @@ h1, h2, h3 {
     margin-bottom: 6px;
 }
 
-.login-brand .wordmark {
-    font-size: 28px;
+.login-brand .logo-mark {
+    height: 48px;
 }
 
 .login-sub {
@@ -556,11 +542,18 @@ h1, h2, h3 {
     margin-bottom: 28px;
 }
 
+/* regal: kazdy turniej ma wlasna polke, 3 w rzedzie, niepelny rzad wysrodkowany */
 .trophy-shelf {
     display: flex;
-    align-items: flex-end;
-    gap: 14px;
-    padding: 26px 14px 0;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 26px 20px;
+    padding-top: 22px;
+}
+
+.trophy-unit {
+    flex: 0 0 calc((100% - 40px) / 3);
+    min-width: 0;
 }
 
 /* grupa turnieju: puchar + medal srebrny + medal brazowy */
@@ -568,9 +561,7 @@ h1, h2, h3 {
     display: flex;
     align-items: flex-end;
     justify-content: center;
-    gap: 7px;
-    flex: 1;
-    min-width: 0;
+    gap: 12px;
 }
 
 .trophy-img-wrap {
@@ -581,10 +572,18 @@ h1, h2, h3 {
 }
 
 .trophy-img-wrap img {
-    height: 96px;
+    height: 112px;
     max-width: 100%;
     object-fit: contain;
+    object-position: bottom;
     filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.55));
+}
+
+.medal-pair {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    flex-shrink: 0;
 }
 
 .medal-wrap {
@@ -593,14 +592,13 @@ h1, h2, h3 {
     align-items: flex-end;
 }
 
-.medal-svg {
-    height: 48px;
+.medal-img {
+    height: 60px;
     width: auto;
     filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.55));
 }
 
-.shelf-item-empty img,
-.shelf-item-empty .medal-svg {
+.shelf-item-empty img {
     filter: grayscale(1) brightness(0.45) drop-shadow(0 8px 16px rgba(0, 0, 0, 0.55));
     opacity: 0.55;
 }
@@ -648,16 +646,9 @@ h1, h2, h3 {
     box-shadow: 0 8px 18px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(249, 115, 22, 0.18);
 }
 
-.trophy-labels {
-    display: flex;
-    gap: 12px;
-    padding: 10px 18px 0;
-}
-
 .trophy-name {
-    flex: 1;
-    min-width: 0;
-    font-size: 12.5px;
+    padding-top: 10px;
+    font-size: 13px;
     font-weight: 600;
     color: var(--text);
     text-align: center;
@@ -765,6 +756,10 @@ h1, h2, h3 {
 /* ---------- Mobile ---------- */
 
 @media (max-width: 560px) {
+    .hub-header .logo-mark {
+        height: 20px;
+    }
+
     .hero {
         padding: 48px 6px 32px;
     }
@@ -774,20 +769,27 @@ h1, h2, h3 {
     }
 
     .trophy-shelf {
-        gap: 8px;
-        padding: 22px 6px 0;
+        gap: 22px 14px;
+    }
+
+    .trophy-unit {
+        flex-basis: calc((100% - 14px) / 2);
     }
 
     .trophy-group {
-        gap: 4px;
+        gap: 8px;
     }
 
     .trophy-img-wrap img {
-        height: 62px;
+        height: 84px;
     }
 
-    .medal-svg {
-        height: 32px;
+    .medal-pair {
+        gap: 8px;
+    }
+
+    .medal-img {
+        height: 46px;
     }
 
     .trophy-count {
@@ -805,13 +807,9 @@ h1, h2, h3 {
         right: -6px;
     }
 
-    .trophy-labels {
-        gap: 8px;
-        padding: 8px 6px 0;
-    }
-
     .trophy-name {
-        font-size: 10.5px;
+        padding-top: 8px;
+        font-size: 12px;
     }
 }
 
